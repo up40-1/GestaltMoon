@@ -5,9 +5,14 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version number"
+        description: "Version (optional)"
         required: false
-        default: ""
+        type: string
+      create_release:
+        description: "Create GitHub Release"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -15,21 +20,24 @@ permissions:
 jobs:
   build:
     runs-on: macos-26
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
+          xcodebuild -version
 
       - name: Build IPA
+        env:
+          MARKETING_VERSION: ${{ inputs.version }}
+          DERIVED_DATA_PATH: build
+          IPA_PATH: GestaltMoon.ipa
         run: |
           chmod +x scripts/build-ipa.sh
-          if [ -n "${{ inputs.version }}" ]; then
-            MARKETING_VERSION="${{ inputs.version }}" ./scripts/build-ipa.sh
-          else
-            ./scripts/build-ipa.sh
-          fi
+          ./scripts/build-ipa.sh
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
@@ -37,3 +45,12 @@ jobs:
           name: GestaltMoon-IPA
           path: GestaltMoon.ipa
           if-no-files-found: error
+          retention-days: 7
+
+      - name: Create Release
+        if: inputs.create_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.version }}
+          name: GestaltMoon ${{ inputs.version }}
+          files: GestaltMoon.ipa
