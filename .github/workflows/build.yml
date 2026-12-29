@@ -1,0 +1,39 @@
+
+name: Build IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
+
+      - name: Build IPA
+        run: |
+          chmod +x scripts/build-ipa.sh
+          if [ -n "${{ inputs.version }}" ]; then
+            MARKETING_VERSION="${{ inputs.version }}" ./scripts/build-ipa.sh
+          else
+            ./scripts/build-ipa.sh
+          fi
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: GestaltMoon-IPA
+          path: GestaltMoon.ipa
+          if-no-files-found: error
